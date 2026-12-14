@@ -1,0 +1,69 @@
+{
+  "passed": true,
+  "x0x_version": "0.63.0",
+  "failures": [],
+  "gates": {
+    "plan_v3_22_areas": {
+      "passed": true,
+      "errors": []
+    },
+    "executor_schema_alignment": {
+      "passed": true,
+      "errors": []
+    },
+    "endpoint_and_cli_template_coverage": {
+      "passed": true,
+      "total_endpoints": 255,
+      "covered_endpoints": 255,
+      "unmapped_endpoints": [],
+      "total_cli": 275,
+      "covered_cli": 275,
+      "unmapped_cli": [],
+      "replay_failures": 0,
+      "schema_mismatches": 0,
+      "json_parse_failures": 0,
+      "errors": []
+    },
+    "dataset_coverage_and_schema": {
+      "passed": true,
+      "total_trajectories": 13600,
+      "splits": {
+        "train": 10000,
+        "val": 1800,
+        "test": 1800
+      },
+      "json_parse_failures": 0,
+      "schema_mismatches": 0,
+      "min_train_endpoint": 32,
+      "min_eval_endpoint": 11,
+      "min_train_cli": 31,
+      "min_eval_cli": 11,
+      "min_eval_area": 64,
+      "eval_area_counts": {
+        "identity": 609,
+        "contacts/trust": 99,
+        "names": 88,
+        "DMs": 89,
+        "groups/named groups": 676,
+        "presence": 82,
+        "KV": 155,
+        "task lists": 88,
+        "files": 76,
+        "calls/GUI": 99,
+        "riders": 144,
+        "ACP/harnesses": 79,
+        "ShareGrants": 99,
+        "machines/exec": 210,
+        "network/discovery": 329,
+        "config/ACL": 176,
+        "upgrade": 77,
+        "history": 103,
+        "websocket": 64,
+        "AI gateway": 88,
+        "MCP tools": 82,
+        "multi-step": 88
+      },
+      "errors": []
+    }
+  }
+}

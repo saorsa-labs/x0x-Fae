@@ -19,7 +19,11 @@
               "constitution",
               "doctor",
               "instances",
-              "start"
+              "start",
+              "routes",
+              "tree",
+              "uninstall",
+              "purge"
             ]
           },
           "report_id": {
@@ -36,6 +40,16 @@
           },
           "foreground": {
             "type": "boolean"
+          },
+          "bundle_path": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "json",
+              "text"
+            ]
           }
         },
         "required": [
@@ -76,7 +90,7 @@
     "type": "function",
     "function": {
       "name": "x0x_identity",
-      "description": "Inspect or manage agent/user identity, announcements, agent cards, introductions, onboarding, profile, signing, verification, and revocations.",
+      "description": "Inspect or manage agent/user identity, announcements, agent cards, A2A card, introductions, onboarding, profile, signing, verification, and revocations.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -89,6 +103,7 @@
               "user_id_inspect",
               "announce",
               "card",
+              "a2a_card",
               "introduction",
               "onboard",
               "import_card",
@@ -97,7 +112,8 @@
               "profile_get",
               "profile_set",
               "revoke",
-              "revocations"
+              "revocations",
+              "rebuild_revocation_store"
             ]
           },
           "include_user_identity": {
@@ -256,7 +272,7 @@
     "type": "function",
     "function": {
       "name": "x0x_network_and_diagnostics",
-      "description": "Inspect peers, network status, bootstrap cache, probe peer health, or query any of the 15 diagnostics subsystems.",
+      "description": "Inspect peers, network status, bootstrap cache, probe peer health, event streams, or query any diagnostics subsystem.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -268,6 +284,8 @@
               "bootstrap_cache",
               "peer_probe",
               "peer_health",
+              "peers_events",
+              "events",
               "diagnostics"
             ]
           },
@@ -312,7 +330,7 @@
     "type": "function",
     "function": {
       "name": "x0x_presence_and_discovery",
-      "description": "Discover online peers, FOAF random walks, 4-word speakable lookups, discovered agents/machines, and reachability.",
+      "description": "Discover online peers, FOAF random walks, 4-word speakable lookups, discovered agents/machines, presence events, and reachability.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -324,6 +342,7 @@
               "presence_foaf",
               "presence_find",
               "presence_status",
+              "presence_events",
               "agents_list",
               "agents_get",
               "agents_find",
@@ -392,7 +411,8 @@
               "machines_remove",
               "machines_pin",
               "machines_unpin",
-              "trust_evaluate"
+              "trust_evaluate",
+              "prune"
             ]
           },
           "agent_id": {
@@ -418,6 +438,12 @@
           },
           "pinned": {
             "type": "boolean"
+          },
+          "dry_run": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
           },
           "reason": {
             "type": "string"
@@ -475,7 +501,7 @@
     "type": "function",
     "function": {
       "name": "x0x_direct_messaging",
-      "description": "Connect to peers/machines and send encrypted direct messages or inspect direct connections and delivery receipts.",
+      "description": "Connect to peers/machines, send encrypted direct messages, inspect receipts/events, and manage pending DM requests.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -485,15 +511,23 @@
               "connect_agent",
               "connect_machine",
               "send",
+              "send_to_rider",
               "connections",
               "receipt",
-              "cancel"
+              "cancel",
+              "events",
+              "requests_list",
+              "requests_accept",
+              "requests_drop"
             ]
           },
           "agent_id": {
             "type": "string"
           },
           "machine_id": {
+            "type": "string"
+          },
+          "target_sub_agent_id": {
             "type": "string"
           },
           "payload": {
@@ -505,10 +539,55 @@
           "require_ack_ms": {
             "type": "integer"
           },
+          "ack_timeout_ms": {
+            "type": "integer"
+          },
+          "queue_on_ack_timeout_ms": {
+            "type": "integer"
+          },
           "prefer_raw_quic": {
             "type": "boolean"
           },
+          "raw_quic_receive_ack_ms": {
+            "type": "integer"
+          },
+          "stop_fallback_on_raw_error": {
+            "type": "boolean"
+          },
           "require_gossip": {
+            "type": "boolean"
+          },
+          "require_durable_app_ack": {
+            "type": "boolean"
+          },
+          "deliver_until_ms": {
+            "type": "integer"
+          },
+          "backfill": {
+            "type": "integer"
+          },
+          "include_protocol": {
+            "type": "boolean"
+          },
+          "request_id": {
+            "type": "string"
+          },
+          "sender_agent_id": {
+            "type": "string"
+          },
+          "sender_user_id": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "trust_sender": {
+            "type": "boolean"
+          },
+          "accept_all_from_sender": {
+            "type": "boolean"
+          },
+          "block_sender": {
             "type": "boolean"
           }
         },
@@ -591,6 +670,9 @@
           "until_ms": {
             "type": "integer"
           },
+          "before_id": {
+            "type": "integer"
+          },
           "max_rows": {
             "type": "integer"
           },
@@ -655,11 +737,13 @@
               "state_withdraw",
               "recovery",
               "reseat",
+              "rebind_certificate",
               "quarantine_clear",
               "secure_send",
               "secure_encrypt",
               "secure_decrypt",
               "secure_reseal",
+              "secure_open_envelope",
               "store_create"
             ]
           },
@@ -696,11 +780,26 @@
           "body": {
             "type": "string"
           },
+          "ciphertext": {
+            "type": "string"
+          },
+          "envelope": {
+            "type": "object"
+          },
           "thread_root": {
             "type": "string"
           },
           "limit": {
             "type": "integer"
+          },
+          "q": {
+            "type": "string"
+          },
+          "tag": {
+            "type": "string"
+          },
+          "after": {
+            "type": "string"
           },
           "request_id": {
             "type": "string"
@@ -892,6 +991,9 @@
           },
           "source_id": {
             "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
           }
         },
         "required": [
@@ -913,6 +1015,7 @@
             "type": "string",
             "enum": [
               "send",
+              "receive",
               "transfers",
               "status",
               "accept",
@@ -920,6 +1023,9 @@
             ]
           },
           "agent_id": {
+            "type": "string"
+          },
+          "accept_from": {
             "type": "string"
           },
           "file_path": {
@@ -1049,6 +1155,9 @@
           "cwd": {
             "type": "string"
           },
+          "stdin_b64": {
+            "type": "string"
+          },
           "request_id": {
             "type": "string"
           },
@@ -1106,6 +1215,9 @@
           "grant_id": {
             "type": "string"
           },
+          "grantee_user": {
+            "type": "string"
+          },
           "agents": {
             "type": "array",
             "items": {
@@ -1151,7 +1263,7 @@
     "type": "function",
     "function": {
       "name": "x0x_harness_and_riders",
-      "description": "Manage local AI harnesses, scoped rider tokens, rider inbox/DMs/vetoes, and local AI models (x0x ai models).",
+      "description": "Manage local AI harnesses, scoped rider tokens, #2516 rider APIs (directory, inbox, ack, events, status, refresh, veto, dm), and local AI models.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -1161,6 +1273,11 @@
               "harness_list",
               "harness_enrol",
               "harness_remove",
+              "harness_foreign_wake",
+              "harness_renew",
+              "harness_who",
+              "harness_send",
+              "harness_setup",
               "riders_list",
               "riders_issue",
               "riders_revoke",
@@ -1168,6 +1285,9 @@
               "rider_who",
               "rider_inbox",
               "rider_ack",
+              "rider_events",
+              "rider_status",
+              "rider_refresh",
               "rider_dm_send",
               "rider_veto",
               "ai_models_list",
@@ -1179,7 +1299,16 @@
           "label": {
             "type": "string"
           },
+          "from_label": {
+            "type": "string"
+          },
           "sub_agent_id": {
+            "type": "string"
+          },
+          "target_sub_agent_id": {
+            "type": "string"
+          },
+          "daemon_agent_id": {
             "type": "string"
           },
           "group_id": {
@@ -1188,8 +1317,45 @@
           "bin": {
             "type": "string"
           },
+          "bin_path": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "auto_wake": {
+            "type": "boolean"
+          },
+          "allow_foreign_wake": {
+            "type": "boolean"
+          },
+          "foreign_wake_profile": {
+            "type": "string",
+            "enum": [
+              "off",
+              "text-only"
+            ]
+          },
+          "wake_delay_secs": {
+            "type": "integer"
+          },
+          "max_wakes_per_hour": {
+            "type": "integer"
+          },
+          "max_wakes_per_day": {
+            "type": "integer"
+          },
           "token_id": {
             "type": "string"
+          },
+          "family_id": {
+            "type": "integer"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "scopes": {
             "type": "array",
@@ -1197,10 +1363,57 @@
               "type": "string"
             }
           },
+          "ttl_secs": {
+            "type": "integer"
+          },
+          "ttl_days": {
+            "type": "integer"
+          },
+          "delegation": {
+            "type": "object"
+          },
+          "after_id": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "include_acked": {
+            "type": "boolean"
+          },
+          "up_to_id": {
+            "type": "integer"
+          },
+          "msg_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "idle",
+              "busy",
+              "error"
+            ]
+          },
           "agent_id": {
             "type": "string"
           },
+          "target": {
+            "type": "string"
+          },
           "payload": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "message": {
             "type": "string"
           },
           "model_id": {
@@ -1211,6 +1424,157 @@
           },
           "reason": {
             "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "x0x_websocket",
+      "description": "Inspect WebSocket endpoints (/ws, /ws/direct, /ws/sessions), active sessions, or frame specs.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "sessions",
+              "ws_info",
+              "ws_direct_info",
+              "protocol_spec"
+            ]
+          },
+          "backfill": {
+            "type": "integer"
+          },
+          "include_protocol": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "x0x_ai_gateway",
+      "description": "Query or invoke the local OpenAI/Anthropic-compatible AI gateway (/v1/models, /v1/chat/completions, /v1/messages, /v1/embeddings).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "models",
+              "chat_completions",
+              "messages",
+              "embeddings"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "input": {},
+          "system": {
+            "type": "string"
+          },
+          "temperature": {
+            "type": "number"
+          },
+          "max_tokens": {
+            "type": "integer"
+          },
+          "stream": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "x0x_mcp",
+      "description": "Invoke or inspect bundled stdio MCP tools (x0x_who, x0x_send, x0x_dm_send, x0x_inbox, x0x_ack, x0x_veto) or launch `x0x mcp --as <label>`.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "mcp_server_start",
+              "x0x_who",
+              "x0x_send",
+              "x0x_dm_send",
+              "x0x_inbox",
+              "x0x_ack",
+              "x0x_veto"
+            ]
+          },
+          "label": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "group_id": {
+            "type": "string"
+          },
+          "daemon_agent_id": {
+            "type": "string"
+          },
+          "target_sub_agent_id": {
+            "type": "string"
+          },
+          "peek": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer"
+          },
+          "up_to_id": {
+            "type": "integer"
+          },
+          "msg_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "family_id": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "anomalous_behavior",
+              "unexpected_scope",
+              "loop_detected",
+              "other"
+            ]
           }
         },
         "required": [
@@ -1243,6 +1607,12 @@
             "type": "boolean"
           },
           "version": {
+            "type": "string"
+          },
+          "manifest_file": {
+            "type": "string"
+          },
+          "signature_file": {
             "type": "string"
           },
           "remove": {
