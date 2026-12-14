@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import numpy as np
 
-from bridge.audio_io import synthesize_mock_tone, wav_bytes_to_float32
+from bridge.audio_io import AudioPlaybackBuffer, synthesize_mock_tone, wav_bytes_to_float32
 from bridge.config import FaeConfig
 from bridge.tool_executor import X0xToolExecutor, extract_tool_calls, strip_tool_calls
 
@@ -40,15 +40,29 @@ class TurnResult:
 class OmniEngine:
     """Runs Thinker -> tool interception -> Talker+Code2Wav across backends."""
 
-    def __init__(self, cfg: FaeConfig, executor: X0xToolExecutor, tools_path: Path | None = None) -> None:
+    def __init__(
+        self,
+        cfg: FaeConfig,
+        executor: X0xToolExecutor,
+        tools_path: Path | None = None,
+        playback: AudioPlaybackBuffer | None = None,
+    ) -> None:
         self.cfg = cfg
         self.executor = executor
+        self.playback = playback
         default_tools = Path(__file__).resolve().parent.parent / "schemas" / "x0x_tools.json"
         self.tools = json.loads((tools_path or default_tools).read_text(encoding="utf-8"))
         self._model = None
         self._processor = None
+        self._mlx_engine = None
 
-    async def _build_node_context_prompt(self) -> str:
+    def interrupt(self) -> int:
+        """Signal immediate barge-in cancellation to active streaming inference."""
+        if self._mlx_engine is not None:
+            return self._mlx_engine.interrupt()
+        return 0
+
+    async def _build_node_context_suffix(self) -> str:
         now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         contacts_line = "none"
         groups_line = "none"
@@ -75,11 +89,15 @@ class OmniEngine:
         except Exception:
             pass
         return (
-            f"{FAE_SYSTEM_PROMPT}\n\nNode Context:\n"
+            "Node Context:\n"
             f"- Reference UTC time: {now_utc}\n"
             f"- Contacts: {contacts_line}\n"
             f"- Groups: {groups_line}"
         )
+
+    async def _build_node_context_prompt(self) -> str:
+        ctx = await self._build_node_context_suffix()
+        return f"{FAE_SYSTEM_PROMPT}\n\n{ctx}"
 
     def _ensure_transformers_loaded(self) -> None:
         if self._model is not None:
@@ -122,7 +140,49 @@ class OmniEngine:
             return await self._run_mock_turn(audio_arr, hint_text=hint_text, confirmed=confirmed)
         if self.cfg.backend == "vllm":
             return await self._run_vllm_turn(audio_arr, hint_text=hint_text, confirmed=confirmed, history=history)
+        if self.cfg.backend == "mlx":
+            return await self._run_mlx_turn(audio_arr, hint_text=hint_text, confirmed=confirmed, history=history)
         return await self._run_transformers_turn(audio_arr, hint_text=hint_text, confirmed=confirmed, history=history)
+
+    async def _run_mlx_turn(
+        self,
+        audio_arr: np.ndarray,
+        *,
+        hint_text: str | None,
+        confirmed: bool,
+        history: list[dict[str, Any]] | None,
+    ) -> TurnResult:
+        from bridge.mlx_omni_engine import MlxOmniEngine, MlxOptimizationFlags
+
+        if self._mlx_engine is None:
+            flags = MlxOptimizationFlags.for_step(self.cfg.mlx_step)
+            flags.talker_quant_bits = self.cfg.mlx_talker_bits
+            flags.first_chunk_frames = self.cfg.mlx_first_chunk_frames
+            flags.code2wav_sliding_window = self.cfg.mlx_code2wav_sliding_window
+            flags.idle_ack_enabled = self.cfg.mlx_idle_ack_enabled
+            flags.idle_ack_delay_ms = self.cfg.mlx_idle_ack_delay_ms
+            flags.concise_prompt = self.cfg.mlx_concise_prompt
+            flags.prewarm_kv_cache = self.cfg.mlx_prewarm_kv_cache
+            flags.streaming_aut = self.cfg.mlx_streaming_aut
+            self._mlx_engine = MlxOmniEngine(
+                self.cfg,
+                self.executor,
+                tools=self.tools,
+                flags=flags,
+                playback=self.playback,
+            )
+        elif self.playback is not None and self._mlx_engine.barge_in._playback is None:
+            self._mlx_engine.barge_in._playback = self.playback
+        # Keep system+tools prefix invariant so Step 1 KV cache hits on every turn; pass volatile context in user turn.
+        node_ctx = await self._build_node_context_suffix()
+        return await self._mlx_engine.process_audio_turn(
+            audio_arr,
+            system_prompt=FAE_SYSTEM_PROMPT,
+            node_context=node_ctx,
+            hint_text=hint_text,
+            confirmed=confirmed,
+            history=history,
+        )
 
     async def _run_mock_turn(self, audio_arr: np.ndarray, *, hint_text: str | None, confirmed: bool) -> TurnResult:
         prompt = (hint_text or "").strip().lower()

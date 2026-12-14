@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import os
 import signal
 import time
@@ -13,7 +12,7 @@ from typing import Any
 
 from bridge.audio_io import AudioPlaybackBuffer, wav_bytes_to_float32
 from bridge.config import FaeConfig, default_fae_config_path, load_fae_config
-from bridge.ipc_server import FaeIpcServer, send_ipc_command
+from bridge.ipc_server import FaeIpcServer
 from bridge.omni_engine import OmniEngine
 from bridge.tool_executor import X0xToolExecutor
 from bridge.x0x_client import X0xClient
@@ -24,8 +23,8 @@ class FaeDaemon:
         self.cfg = cfg
         self.client = X0xClient(cfg)
         self.executor = X0xToolExecutor(self.client, cfg)
-        self.engine = OmniEngine(cfg, self.executor)
         self.playback = AudioPlaybackBuffer(cfg.sample_rate_out)
+        self.engine = OmniEngine(cfg, self.executor, playback=self.playback)
         self.listening = cfg.trigger_mode == "always_listening"
         self.started_at = time.time()
         self.turns_processed = 0
@@ -55,7 +54,8 @@ class FaeDaemon:
             self.listening = bool(req.get("enabled", not self.listening))
             return {"ok": True, "listening": self.listening}
         if cmd == "barge_in":
-            dropped = self.playback.interrupt()
+            dropped = self.engine.interrupt()
+            dropped = max(dropped, self.playback.interrupt())
             return {"ok": True, "dropped_samples": dropped}
         if cmd == "inject_wav":
             wav_path = Path(req["path"])
@@ -96,6 +96,7 @@ class FaeDaemon:
                     sample_rate_out=self.cfg.sample_rate_out,
                     playback=self.playback,
                     on_utterance=_on_utt,
+                    on_barge_in=self.engine.interrupt,
                     input_device=self.cfg.input_device,
                     output_device=self.cfg.output_device,
                     barge_in=self.cfg.barge_in_enabled,
@@ -127,7 +128,9 @@ class FaeDaemon:
     async def _process_live_utterance(self, utt) -> None:
         res = await self.engine.process_audio_turn(utt)
         self.turns_processed += 1
-        self.playback.enqueue(res.audio_out)
+        # MLX backend streams decoded chunks directly into self.playback during generation
+        if self.cfg.backend != "mlx":
+            self.playback.enqueue(res.audio_out)
 
 
 def main() -> None:
